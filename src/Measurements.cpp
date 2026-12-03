@@ -46,8 +46,8 @@ namespace svp_aml_datalogger {
                 return SALINITY;
             case MEASURE_DENSITY:
                 return DENSITY;
-            case MEASURE_SOUND_VELOCITY:
-                return SOUND_VELOCITY;
+            case MEASURE_CALC_SOUND_VELOCITY:
+                return CALCULATED_SOUND_VELOCITY;
             default:
                 return {};
         }
@@ -136,6 +136,15 @@ namespace svp_aml_datalogger {
         if (t_name == "Pressure") {
             return MEASURE_PRESSURE;
         }
+        if (t_name == "Cond") {
+            return MEASURE_CONDUCTIVITY;
+        }
+        if (t_name == "TempCT") {
+            return MEASURE_TEMPERATURE_CT;
+        }
+        if (t_name == "CalcSV") {
+            return MEASURE_CALC_SOUND_VELOCITY;
+        }
         throw std::runtime_error("Unknown column parameter: " + t_name);
     }
 
@@ -166,6 +175,12 @@ namespace svp_aml_datalogger {
                 return "Density";
             case MEASURE_SOUND_VELOCITY:
                 return "SV";
+            case MEASURE_CONDUCTIVITY:
+                return "Cond";
+            case MEASURE_TEMPERATURE_CT:
+                return "TempCT";
+            case MEASURE_CALC_SOUND_VELOCITY:
+                return "CalcSV";
         }
 
         std::ostringstream msg;

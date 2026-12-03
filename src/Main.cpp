@@ -375,11 +375,11 @@ void printConfigurableMeasurementsMenu(Configuration const& config)
     cout << "8) ";
     SHOW_PARAM_TOGGLE(DEPTH, "Depth (dep)");
     cout << "9) ";
-    SHOW_PARAM_TOGGLE(SALINITY, "Salinity (sal)");
+    SHOW_PARAM_TOGGLE(SALINITY, "Calculated Salinity (sal)");
     cout << "10) ";
-    SHOW_PARAM_TOGGLE(DENSITY, "Density (den)");
+    SHOW_PARAM_TOGGLE(DENSITY, "Calculated Density (den)");
     cout << "11) ";
-    SHOW_PARAM_TOGGLE(SOUND_VELOCITY, "Sound Velocity (sound)");
+    SHOW_PARAM_TOGGLE(CALCULATED_SOUND_VELOCITY, "Calculated Sound Velocity (sound)");
     cout << "12) Done Toggling\n";
     cout << "Select parameter to toggle [1-12]: " << flush;
 }
@@ -791,13 +791,22 @@ void printMeasurementHeader(std::vector<MeasuredParameters> const& columns)
         header << left << setw(12) << "Depth (m)";
     }
     if (hasColumn(columns, MEASURE_SALINITY)) {
-        header << left << setw(12) << "Salinity (PSU)";
+        header << left << setw(18) << "Salinity (PSU)";
     }
     if (hasColumn(columns, MEASURE_DENSITY)) {
-        header << left << setw(12) << "Density (kg/m3)";
+        header << left << setw(18) << "Density (kg/m3)";
     }
     if (hasColumn(columns, MEASURE_CHARGE_STATE)) {
         header << left << setw(8) << "Charged";
+    }
+    if (hasColumn(columns, MEASURE_CONDUCTIVITY)) {
+        header << left << setw(24) << "Conductivity (mS/cm)";
+    }
+    if (hasColumn(columns, MEASURE_TEMPERATURE_CT)) {
+        header << left << setw(18) << "Temp CT (C)";
+    }
+    if (hasColumn(columns, MEASURE_CALC_SOUND_VELOCITY)) {
+        header << left << setw(12) << "CalcSV (m/s)";
     }
     header << "\n" << string(header.str().size(), '-') << "\n";
     std::cout << header.str();
@@ -833,13 +842,22 @@ void printMeasurementRow(std::vector<MeasuredParameters> const& columns,
         row << left << setw(12) << setprecision(5) << m.depth;
     }
     if (hasColumn(columns, MEASURE_SALINITY)) {
-        row << left << setw(12) << setprecision(3) << m.salinity;
+        row << left << setw(18) << setprecision(3) << m.salinity;
     }
     if (hasColumn(columns, MEASURE_DENSITY)) {
-        row << left << setw(12) << setprecision(3) << m.density;
+        row << left << setw(18) << setprecision(3) << m.density;
     }
     if (hasColumn(columns, MEASURE_CHARGE_STATE)) {
         row << left << setw(8) << m.charge_state;
+    }
+    if (hasColumn(columns, MEASURE_CONDUCTIVITY)) {
+        row << left << setw(24) << m.conductivity * 10;
+    }
+    if (hasColumn(columns, MEASURE_TEMPERATURE_CT)) {
+        row << left << setw(18) << m.temperature.getCelsius();
+    }
+    if (hasColumn(columns, MEASURE_CALC_SOUND_VELOCITY)) {
+        row << left << setw(12) << setprecision(3) << m.calc_sound_velocity;
     }
     std::cout << row.str() << "\n";
 }
@@ -856,7 +874,7 @@ void handleMeasureCommand(string const& uri, Configuration const& config, bool d
     std::cout << "[Step 2/6] Reading current configuration of the device \n";
     auto configuration = driver.queryConfiguration();
 
-    std::cout << "[Step 3/6 Applying configuration to the device...\n";
+    std::cout << "[Step 3/6] Applying configuration to the device...\n";
     driver.configure(configuration);
 
     std::cout << "[Step 4/6] Reading sensors metadata...\n";

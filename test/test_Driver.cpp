@@ -209,7 +209,7 @@ TEST_F(TestDriverStartMeasuring, it_starts_measuring_and_enforces_correct_config
     // Two prompts needed at the end, one for the return of display sensors, and other
     // for the return of monitor
     writeMockData("[MeasurementMetadata]\n"
-                  "Columns=Date,Time,Vbat,Pressure,SV,Depth\n"
+                  "Columns=Date,Time,Vbat,Pressure,CalcSV,Depth\n"
                   "Units=yyyy-mm-dd,hh:mm:ss.ss,V,dBar,m/s,m\n"
                   "[MeasurementData]\n>\n>");
     auto metadata = driver->displaySensorsParsed();
@@ -227,7 +227,7 @@ TEST_F(TestDriverStartMeasuring,
     // Two prompts needed at the end, one for the return of display sensors, and other
     // for the return of monitor
     writeMockData("[MeasurementMetadata]\n"
-                  "Columns=Time,Date,SV,Depth,Vbat,Pressure\n"
+                  "Columns=Time,Date,CalcSV,Depth,Vbat,Pressure\n"
                   "Units=hh:mm:ss.ss,yyyy-mm-dd,m/s,m,V,dBar\n"
                   "[MeasurementData]\n>\n>");
     auto metadata = driver->displaySensorsParsed();
@@ -245,7 +245,7 @@ TEST_F(TestDriverStartMeasuring,
     ASSERT_EQ(expected_time, m->time);
     ASSERT_NEAR(8.11, m->battery_voltage, 1e-5);
     ASSERT_NEAR(0.025346, m->pressure.toBar(), 1e-5);
-    ASSERT_NEAR(1499.773, m->sound_velocity, 1e-3);
+    ASSERT_NEAR(1499.773, m->calc_sound_velocity, 1e-3);
     ASSERT_NEAR(0.25183, m->depth, 1e-5);
 }
 
@@ -406,6 +406,33 @@ TEST_F(TestDriverStartMeasuring,
     ASSERT_THROW(driver->configure(), std::runtime_error);
 }
 
+TEST_F(TestDriverStartMeasuring, it_streams_and_parses_conductivity_and_temperature)
+{
+    Configuration config;
+    config.configurable_parameters = DATE | TIME;
+    initDriver(config);
+
+    writeMockData("[MeasurementMetadata]\n"
+                  "Columns=Date,Time,Cond,TempCT,Pressure\n"
+                  "Units=yyyy-mm-dd,hh:mm:ss.ss,mS/cm,C,dBar\n"
+                  "[MeasurementData]\n>\n>");
+    auto metadata = driver->displaySensorsParsed();
+    ASSERT_NO_THROW(driver->startMeasuring(metadata));
+    ASSERT_EQ(readWrittenCommand(), "display sensors\rmonitor\r");
+
+    std::string line = withChecksum("2026-09-16,11:26:01.10,35.40,21.20,10.0") + "\n";
+    writeMockData(line);
+
+    auto m = driver->readMeasurements();
+    ASSERT_TRUE(m.has_value());
+
+    base::Time expected_time = base::Time::fromTimeValues(2026, 9, 16, 11, 26, 1, 100, 0);
+    ASSERT_EQ(expected_time, m->time);
+    ASSERT_NEAR(3.54, m->conductivity, 1e-5);
+    ASSERT_NEAR(21.20, m->temperature.getCelsius(), 1e-5);
+    ASSERT_NEAR(1.0, m->pressure.toBar(), 1e-5);
+}
+
 TEST(DriverTest, it_parses_display_sensors_text_correctly)
 {
     std::string text =
@@ -491,6 +518,117 @@ TEST(DriverTest, it_parses_all_remaining_telemetry_columns)
             MEASURE_SALINITY,
             MEASURE_DENSITY});
     ASSERT_EQ("charging", m_charging.charge_state);
+}
+
+TEST(DriverTest, it_parses_conductivity_and_temperature_measurements)
+{
+    std::string payload = "2026-09-16,11:26:01.10,42.53,18.75";
+    std::string line = withChecksum(payload);
+    Measurements m = Driver::parseMeasurementLine(line,
+        {MEASURE_DATE, MEASURE_TIME, MEASURE_CONDUCTIVITY, MEASURE_TEMPERATURE_CT});
+
+    base::Time expected_time = base::Time::fromTimeValues(2026, 9, 16, 11, 26, 1, 100, 0);
+    ASSERT_EQ(expected_time, m.time);
+    // Conductivity is converted from mS/cm to S/m (multiplied by 0.1)
+    ASSERT_NEAR(4.253, m.conductivity, 1e-5);
+    ASSERT_NEAR(18.75, m.temperature.getCelsius(), 1e-5);
+    ASSERT_NEAR(291.9, m.temperature.getKelvin(), 1e-2);
+}
+
+TEST(DriverTest, it_throws_when_conductivity_or_temperature_field_is_invalid)
+{
+    // Invalid conductivity
+    ASSERT_THROW(
+        Driver::parseMeasurementLine(
+            withChecksum("2026-09-16,11:26:01.10,invalid_cond,18.75"),
+            {MEASURE_DATE, MEASURE_TIME, MEASURE_CONDUCTIVITY, MEASURE_TEMPERATURE_CT}),
+        std::runtime_error);
+
+    // Invalid temperature
+    ASSERT_THROW(
+        Driver::parseMeasurementLine(
+            withChecksum("2026-09-16,11:26:01.10,42.53,invalid_temp"),
+            {MEASURE_DATE, MEASURE_TIME, MEASURE_CONDUCTIVITY, MEASURE_TEMPERATURE_CT}),
+        std::runtime_error);
+}
+
+TEST(DriverTest, it_maps_conductivity_and_temperature_parameter_strings)
+{
+    ASSERT_EQ(MEASURE_CONDUCTIVITY, stringToMeasuredParameter("Cond"));
+    ASSERT_EQ(MEASURE_TEMPERATURE_CT, stringToMeasuredParameter("TempCT"));
+    ASSERT_EQ("Cond", measuredParameterToString(MEASURE_CONDUCTIVITY));
+    ASSERT_EQ("TempCT", measuredParameterToString(MEASURE_TEMPERATURE_CT));
+}
+
+TEST(DriverTest, it_maps_calculated_parameter_strings)
+{
+    ASSERT_EQ(MEASURE_CALC_SOUND_VELOCITY, stringToMeasuredParameter("CalcSV"));
+    ASSERT_EQ(MEASURE_SALINITY, stringToMeasuredParameter("Salinity"));
+    ASSERT_EQ(MEASURE_DENSITY, stringToMeasuredParameter("Density"));
+
+    ASSERT_EQ("CalcSV", measuredParameterToString(MEASURE_CALC_SOUND_VELOCITY));
+    ASSERT_EQ("Salinity", measuredParameterToString(MEASURE_SALINITY));
+    ASSERT_EQ("Density", measuredParameterToString(MEASURE_DENSITY));
+
+    ASSERT_THROW(stringToMeasuredParameter("InvalidParameter"), std::runtime_error);
+    ASSERT_THROW(measuredParameterToString(static_cast<MeasuredParameters>(0x999999)),
+        std::invalid_argument);
+}
+TEST(DriverTest, it_parses_all_calculated_parameters)
+{
+    std::string payload = "2026-09-16,11:26:01.10,1498.500,34.82,1025.35";
+    std::string line = withChecksum(payload);
+    Measurements m = Driver::parseMeasurementLine(line,
+        {MEASURE_DATE,
+            MEASURE_TIME,
+            MEASURE_CALC_SOUND_VELOCITY,
+            MEASURE_SALINITY,
+            MEASURE_DENSITY});
+
+    base::Time expected_time = base::Time::fromTimeValues(2026, 9, 16, 11, 26, 1, 100, 0);
+    ASSERT_EQ(expected_time, m.time);
+    ASSERT_NEAR(1498.5, m.calc_sound_velocity, 1e-3);
+    ASSERT_NEAR(34.82, m.salinity, 1e-5);
+    ASSERT_NEAR(1025.35, m.density, 1e-5);
+}
+
+TEST(DriverTest, it_parses_display_sensors_with_conductivity_and_temperature)
+{
+    std::string text =
+        "[SensorMetaData]\n"
+        "Columns=Port,Model,SerialNumber,Firmware,Parameter,Units,CalDate,CalTime,"
+        "Accuracy,RangeMin,RangeMax\n"
+        "[SensorData]\n"
+        "1,CT-Xchange,98765,1.0,Conductivity,mS/cm,2026-09-16,11:26:00,0.01,0.0,70.0\n"
+        "2,CT-Xchange,98765,1.0,TempCT,C,2026-09-16,11:26:00,0.005,-2.0,35.0\n"
+        "[MeasurementMetadata]\n"
+        "Columns = Date,Time,Cond,TempCT,Pressure\n"
+        "Units = yyyy-mm-dd,hh:mm:ss.ss,mS/cm,C,dBar\n"
+        ">\n";
+
+    ParsedDisplaySensors parsed = parseDisplaySensors(text);
+
+    ASSERT_EQ(2, parsed.sensor_data.size());
+    ASSERT_EQ("CT-Xchange", parsed.sensor_data[0].model);
+    ASSERT_EQ("Conductivity", parsed.sensor_data[0].parameter);
+    ASSERT_EQ("mS/cm", parsed.sensor_data[0].units);
+    ASSERT_EQ(0.0, parsed.sensor_data[0].range_min);
+    ASSERT_EQ(70.0, parsed.sensor_data[0].range_max);
+
+    ASSERT_EQ("TempCT", parsed.sensor_data[1].parameter);
+    ASSERT_EQ("C", parsed.sensor_data[1].units);
+    ASSERT_EQ(-2.0, parsed.sensor_data[1].range_min);
+    ASSERT_EQ(35.0, parsed.sensor_data[1].range_max);
+
+    ASSERT_EQ(5, parsed.measurement_metadata.columns.size());
+    ASSERT_EQ(MEASURE_DATE, parsed.measurement_metadata.columns[0]);
+    ASSERT_EQ(MEASURE_TIME, parsed.measurement_metadata.columns[1]);
+    ASSERT_EQ(MEASURE_CONDUCTIVITY, parsed.measurement_metadata.columns[2]);
+    ASSERT_EQ(MEASURE_TEMPERATURE_CT, parsed.measurement_metadata.columns[3]);
+    ASSERT_EQ(MEASURE_PRESSURE, parsed.measurement_metadata.columns[4]);
+
+    ASSERT_EQ("mS/cm", parsed.measurement_metadata.units[2]);
+    ASSERT_EQ("C", parsed.measurement_metadata.units[3]);
 }
 
 TEST(ConfigurationTest, it_validates_burst_limits_correctly)
@@ -823,6 +961,21 @@ TEST(ConfigurationTest, it_parses_real_world_aml_display_options)
     ASSERT_EQ(COLUMNS, config.monitor_parameters.monitor_format);
     ASSERT_FALSE(config.monitor_parameters.robust);
     ASSERT_EQ(0.0, config.monitor_parameters.auto_start_after_inactivity.toSeconds());
+}
+
+TEST(ConfigurationTest, it_parses_derive_salinity_from_conductivity_in_display_options)
+{
+    std::string text_enabled = "[Header]\n"
+                               "DeriveSalinity_C=yes\n"
+                               ">\n";
+    Configuration config_enabled = parseDisplayOptions(text_enabled);
+    ASSERT_TRUE((config_enabled.derived_parameters & SALINITY_FROM_CONDUCTIVITY) != 0);
+
+    std::string text_disabled = "[Header]\n"
+                                "DeriveSalinity_C=no\n"
+                                ">\n";
+    Configuration config_disabled = parseDisplayOptions(text_disabled);
+    ASSERT_FALSE((config_disabled.derived_parameters & SALINITY_FROM_CONDUCTIVITY) != 0);
 }
 
 TEST(CLIModeTest, it_generates_sample_rate_command_for_frequencies_at_or_above_1hz)

@@ -76,7 +76,7 @@ namespace svp_aml_datalogger {
         DEPTH = 0x80,
         SALINITY = 0x100,
         DENSITY = 0x200,
-        SOUND_VELOCITY = 0x400,
+        CALCULATED_SOUND_VELOCITY = 0x400,
     };
 
     /**

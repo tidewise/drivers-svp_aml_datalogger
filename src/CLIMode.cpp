@@ -196,7 +196,7 @@ namespace svp_aml_datalogger {
         commands.push_back(
             togglableScanParameterCommands(monitored_parameters, DENSITY, "den"));
         commands.push_back(togglableScanParameterCommands(monitored_parameters,
-            SOUND_VELOCITY,
+            CALCULATED_SOUND_VELOCITY,
             "sound"));
         return commands;
     }
