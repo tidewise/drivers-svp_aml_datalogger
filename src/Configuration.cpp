@@ -91,7 +91,7 @@ void Configuration::validate() const
             if (burst_duration > burst_parameters.burst_interval.toSeconds()) {
                 ostringstream msg;
                 msg << "invalid burst configuration, the total burst duration must be "
-                    << "bigger than the burst interval (which is the interval between "
+                    << "smaller than the burst interval (which is the interval between "
                     << "each burst starts), they are respectively: " << burst_duration
                     << " seconds and " << burst_parameters.burst_interval.toSeconds()
                     << " seconds";
@@ -133,10 +133,11 @@ vector<string> Configuration::configurationCommands() const
         samplingCommands(sampling_mode, sampling_trigger, burst_parameters);
     commands.insert(commands.end(), sampling_cmds.begin(), sampling_cmds.end());
 
-    auto measured_parameters_cmds = configurableMeasurementCommands(measured_parameters);
+    auto configurable_parameters_cmds =
+        configurableMeasurementCommands(configurable_parameters);
     commands.insert(commands.end(),
-        measured_parameters_cmds.begin(),
-        measured_parameters_cmds.end());
+        configurable_parameters_cmds.begin(),
+        configurable_parameters_cmds.end());
 
     auto derived_parameters_cmds = derivedParametersCommands(derived_parameters);
     commands.insert(commands.end(),
@@ -254,44 +255,44 @@ Configuration svp_aml_datalogger::parseDisplayOptions(std::string const& raw_tex
         }
     }
 
-    config.measured_parameters = 0;
+    config.configurable_parameters = 0;
     auto get_bool_option = [&options](std::string const& key) -> bool {
         auto it = options.find(key);
         return (it != options.end() && it->second == "yes");
     };
 
     if (get_bool_option("DisplayDate")) {
-        config.measured_parameters |= DATE;
+        config.configurable_parameters |= DATE;
     }
     if (get_bool_option("DisplayTime")) {
-        config.measured_parameters |= TIME;
+        config.configurable_parameters |= TIME;
     }
     if (get_bool_option("DisplayVbat")) {
-        config.measured_parameters |= BATTERY_VOLTAGE;
+        config.configurable_parameters |= BATTERY_VOLTAGE;
     }
     if (get_bool_option("DisplayIbat")) {
-        config.measured_parameters |= BATTERY_CURRENT;
+        config.configurable_parameters |= BATTERY_CURRENT;
     }
     if (get_bool_option("DisplayVext")) {
-        config.measured_parameters |= EXTERNAL_VOLTAGE;
+        config.configurable_parameters |= EXTERNAL_VOLTAGE;
     }
     if (get_bool_option("DisplayIext")) {
-        config.measured_parameters |= EXTERNAL_CURRENT;
+        config.configurable_parameters |= EXTERNAL_CURRENT;
     }
     if (get_bool_option("DisplayChargeState")) {
-        config.measured_parameters |= CHARGE_STATE;
+        config.configurable_parameters |= CHARGE_STATE;
     }
     if (get_bool_option("DisplayDepth")) {
-        config.measured_parameters |= DEPTH;
+        config.configurable_parameters |= DEPTH;
     }
     if (get_bool_option("DisplaySalinity")) {
-        config.measured_parameters |= SALINITY;
+        config.configurable_parameters |= SALINITY;
     }
     if (get_bool_option("DisplayDensity")) {
-        config.measured_parameters |= DENSITY;
+        config.configurable_parameters |= DENSITY;
     }
     if (get_bool_option("DisplaySoundVelocity")) {
-        config.measured_parameters |= SOUND_VELOCITY;
+        config.configurable_parameters |= CALCULATED_SOUND_VELOCITY;
     }
 
     config.derived_parameters = 0;

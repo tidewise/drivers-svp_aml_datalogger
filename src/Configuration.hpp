@@ -76,7 +76,7 @@ namespace svp_aml_datalogger {
         DEPTH = 0x80,
         SALINITY = 0x100,
         DENSITY = 0x200,
-        SOUND_VELOCITY = 0x400,
+        CALCULATED_SOUND_VELOCITY = 0x400,
     };
 
     /**
@@ -143,8 +143,8 @@ namespace svp_aml_datalogger {
         /** Parameters for burst mode scheduling */
         BurstModeParameters burst_parameters;
 
-        /** @meta bitfield /svp_aml_datalogger/MeasuredParameters */
-        uint16_t measured_parameters = 0;
+        /** @meta bitfield /svp_aml_datalogger/ConfigurableMeasurements */
+        uint16_t configurable_parameters = 0;
         /** @meta bitfield /svp_aml_datalogger/DerivedParameters */
         uint8_t derived_parameters = 0;
 
