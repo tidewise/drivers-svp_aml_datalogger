@@ -59,8 +59,8 @@ Driver setupDriver(string const& uri, Configuration const& config, bool debug)
     return driver;
 }
 
-void pushBackMonitoredParameter(uint16_t params,
-    MeasuredParameters const& measured_param,
+void pushBackConfigurableParameter(uint16_t params,
+    ConfigurableMeasurements const& measured_param,
     string const& name,
     vector<string>& names)
 {
@@ -78,20 +78,23 @@ void pushBackDerivedParameter(uint16_t params,
     }
 }
 
-string monitoredParametersToString(uint16_t params)
+string configurableParametersToString(uint16_t params)
 {
     vector<string> names;
-    pushBackMonitoredParameter(params, MEASURE_DATE, "Date", names);
-    pushBackMonitoredParameter(params, MEASURE_TIME, "Time", names);
-    pushBackMonitoredParameter(params, MEASURE_BATTERY_VOLTAGE, "Vbat", names);
-    pushBackMonitoredParameter(params, MEASURE_BATTERY_CURRENT, "Ibat", names);
-    pushBackMonitoredParameter(params, MEASURE_EXTERNAL_VOLTAGE, "Vext", names);
-    pushBackMonitoredParameter(params, MEASURE_EXTERNAL_CURRENT, "Iext", names);
-    pushBackMonitoredParameter(params, MEASURE_CHARGE_STATE, "ChargeState", names);
-    pushBackMonitoredParameter(params, MEASURE_DEPTH, "Depth", names);
-    pushBackMonitoredParameter(params, MEASURE_SALINITY, "Salinity", names);
-    pushBackMonitoredParameter(params, MEASURE_DENSITY, "Density", names);
-    pushBackMonitoredParameter(params, MEASURE_SOUND_VELOCITY, "SoundVelocity", names);
+    pushBackConfigurableParameter(params, DATE, "Date", names);
+    pushBackConfigurableParameter(params, TIME, "Time", names);
+    pushBackConfigurableParameter(params, BATTERY_VOLTAGE, "Vbat", names);
+    pushBackConfigurableParameter(params, BATTERY_CURRENT, "Ibat", names);
+    pushBackConfigurableParameter(params, EXTERNAL_VOLTAGE, "Vext", names);
+    pushBackConfigurableParameter(params, EXTERNAL_CURRENT, "Iext", names);
+    pushBackConfigurableParameter(params, CHARGE_STATE, "ChargeState", names);
+    pushBackConfigurableParameter(params, DEPTH, "Depth", names);
+    pushBackConfigurableParameter(params, SALINITY, "Salinity", names);
+    pushBackConfigurableParameter(params, DENSITY, "Density", names);
+    pushBackConfigurableParameter(params,
+        CALCULATED_SOUND_VELOCITY,
+        "Calc SoundVelocity",
+        names);
 
     if (names.empty()) {
         return "None";
@@ -183,7 +186,7 @@ void printCurrentConfiguration(Configuration const& config)
 
     int offset = (config.sampling_mode == BURST) ? 3 : 0;
     cout << (4 + offset) << ". Monitored Params:   "
-         << monitoredParametersToString(config.measured_parameters) << "\n";
+         << configurableParametersToString(config.configurable_parameters) << "\n";
     cout << (5 + offset) << ". Derived Params:     "
          << derivedParametersToString(config.derived_parameters) << "\n";
     cout << (6 + offset) << ". Monitor Format:     "
@@ -355,7 +358,7 @@ void printConfigurableMeasurementsMenu(Configuration const& config)
 {
     cout << "\nToggle Monitored Parameters:\n";
 #define SHOW_PARAM_TOGGLE(bit, name)                                                     \
-    cout << "[" << ((config.measured_parameters & bit) ? "X" : " ") << "] " << name      \
+    cout << "[" << ((config.configurable_parameters & bit) ? "X" : " ") << "] " << name  \
          << "\n";
 
     cout << "1) ";
@@ -397,37 +400,37 @@ void toggleMonitoredParameters(Configuration& config)
             int p_choice = stoi(toggle_choice_str);
             switch (p_choice) {
                 case 1:
-                    config.measured_parameters ^= DATE;
+                    config.configurable_parameters ^= DATE;
                     break;
                 case 2:
-                    config.measured_parameters ^= TIME;
+                    config.configurable_parameters ^= TIME;
                     break;
                 case 3:
-                    config.measured_parameters ^= BATTERY_VOLTAGE;
+                    config.configurable_parameters ^= BATTERY_VOLTAGE;
                     break;
                 case 4:
-                    config.measured_parameters ^= BATTERY_CURRENT;
+                    config.configurable_parameters ^= BATTERY_CURRENT;
                     break;
                 case 5:
-                    config.measured_parameters ^= EXTERNAL_VOLTAGE;
+                    config.configurable_parameters ^= EXTERNAL_VOLTAGE;
                     break;
                 case 6:
-                    config.measured_parameters ^= EXTERNAL_CURRENT;
+                    config.configurable_parameters ^= EXTERNAL_CURRENT;
                     break;
                 case 7:
-                    config.measured_parameters ^= CHARGE_STATE;
+                    config.configurable_parameters ^= CHARGE_STATE;
                     break;
                 case 8:
-                    config.measured_parameters ^= DEPTH;
+                    config.configurable_parameters ^= DEPTH;
                     break;
                 case 9:
-                    config.measured_parameters ^= SALINITY;
+                    config.configurable_parameters ^= SALINITY;
                     break;
                 case 10:
-                    config.measured_parameters ^= DENSITY;
+                    config.configurable_parameters ^= DENSITY;
                     break;
                 case 11:
-                    config.measured_parameters ^= SOUND_VELOCITY;
+                    config.configurable_parameters ^= CALCULATED_SOUND_VELOCITY;
                     break;
                 default:
                     cout << "Invalid toggle choice.\n";
@@ -654,8 +657,8 @@ void handleDisplayCommand(string const& uri,
         cout << left << setw(6) << "Port" << left << setw(14) << "Model" << left
              << setw(12) << "Serial" << left << setw(10) << "Firmware" << left << setw(12)
              << "Parameter" << left << setw(10) << "Units" << left << setw(14)
-             << "Cal. Date" << left << setw(12) << "Cal. Time" << left << setw(10)
-             << "Accuracy" << left << setw(10) << "Min" << left << setw(10) << "Max"
+             << "Cal. Date" << left << setw(32) << "Accuracy" << left << setw(10) << "Min"
+             << left << setw(10) << "Max"
              << "\n";
         cout << string(120, '-') << "\n";
 
@@ -663,9 +666,9 @@ void handleDisplayCommand(string const& uri,
             cout << left << setw(6) << s.port << left << setw(14) << s.model << left
                  << setw(12) << s.serial_number << left << setw(10) << s.firmware << left
                  << setw(12) << s.parameter << left << setw(10) << s.units << left
-                 << setw(32) << s.calibration_date.toString(base::Time::Seconds) << left
-                 << setw(12) << setw(10) << s.range_min << left << setw(10) << s.range_max
-                 << "\n";
+                 << setw(14) << s.calibration_date.toString(base::Time::Seconds) << left
+                 << setw(32) << s.accuracy << setw(10) << s.range_min << left << setw(10)
+                 << s.range_max << "\n";
         }
         cout << string(120, '-') << "\n\n";
 
@@ -951,7 +954,8 @@ int main(int argc, char const* argv[])
     config.sampling_mode = SINGLE;
     config.sampling_trigger.mode = BY_TIME;
     config.sampling_trigger.samples_per_s = 5.0f; // 5 Hz sampling rate
-    config.measured_parameters = DATE | TIME | BATTERY_VOLTAGE | DEPTH | SOUND_VELOCITY;
+    config.configurable_parameters =
+        DATE | TIME | BATTERY_VOLTAGE | DEPTH | CALCULATED_SOUND_VELOCITY;
     config.derived_parameters = DEPTH_FROM_PRESSURE; // Calculate depth from pressure
     config.monitor_parameters.monitor_format = COLUMNS;
     config.monitor_parameters.robust = true;

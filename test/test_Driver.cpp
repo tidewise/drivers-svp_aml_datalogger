@@ -1,6 +1,9 @@
 #include <base/Pressure.hpp>
+#include <base/Temperature.hpp>
 #include <base/Time.hpp>
 #include <gtest/gtest.h>
+#include <iomanip>
+#include <sstream>
 #include <stdexcept>
 #include <svp_aml_datalogger/Driver.hpp>
 #include <sys/socket.h>
@@ -12,6 +15,18 @@ class TestDriver : public Driver {
 public:
     using Driver::extractPacket;
 };
+
+std::string withChecksum(std::string const& payload)
+{
+    uint8_t checksum = 0;
+    for (char c : payload) {
+        checksum ^= static_cast<uint8_t>(c);
+    }
+    std::ostringstream ss;
+    ss << payload << "*" << std::hex << std::uppercase << std::setw(2)
+       << std::setfill('0') << static_cast<int>(checksum);
+    return ss.str();
+}
 
 TEST(DriverTest, it_parses_a_valid_measurement_line)
 {
@@ -203,7 +218,8 @@ protected:
 TEST_F(TestDriverStartMeasuring, it_starts_measuring_and_enforces_correct_configuration)
 {
     Configuration config;
-    config.measured_parameters = DATE | TIME | BATTERY_VOLTAGE | DEPTH | SOUND_VELOCITY;
+    config.configurable_parameters =
+        DATE | TIME | BATTERY_VOLTAGE | DEPTH | CALCULATED_SOUND_VELOCITY;
     initDriver(config);
 
     // Two prompts needed at the end, one for the return of display sensors, and other
@@ -221,7 +237,8 @@ TEST_F(TestDriverStartMeasuring,
     it_supports_arbitrary_column_orders_for_enforcement_and_parsing)
 {
     Configuration config;
-    config.measured_parameters = DATE | TIME | BATTERY_VOLTAGE | DEPTH | SOUND_VELOCITY;
+    config.configurable_parameters =
+        DATE | TIME | BATTERY_VOLTAGE | DEPTH | CALCULATED_SOUND_VELOCITY;
     initDriver(config);
 
     // Two prompts needed at the end, one for the return of display sensors, and other
@@ -252,7 +269,8 @@ TEST_F(TestDriverStartMeasuring,
 TEST_F(TestDriverStartMeasuring, it_throws_if_a_configured_parameter_is_missing)
 {
     Configuration config;
-    config.measured_parameters = DATE | TIME | BATTERY_VOLTAGE | DEPTH | SOUND_VELOCITY;
+    config.configurable_parameters =
+        DATE | TIME | BATTERY_VOLTAGE | DEPTH | CALCULATED_SOUND_VELOCITY;
     initDriver(config);
 
     writeMockData("[MeasurementMetadata]\n"
@@ -267,8 +285,8 @@ TEST_F(TestDriverStartMeasuring, it_throws_if_a_configured_parameter_is_missing)
 TEST_F(TestDriverStartMeasuring, it_throws_if_an_unconfigured_parameter_is_present)
 {
     Configuration config;
-    config.measured_parameters =
-        DATE | TIME | DEPTH | SOUND_VELOCITY; // No BATTERY_VOLTAGE
+    config.configurable_parameters =
+        DATE | TIME | DEPTH | CALCULATED_SOUND_VELOCITY; // No BATTERY_VOLTAGE
     initDriver(config);
 
     writeMockData("[MeasurementMetadata]\n"
@@ -339,17 +357,20 @@ std::string mockDisplayOptions(Configuration const& config)
         out += key + "=" + (val ? "yes" : "no") + "\n";
     };
 
-    add_bool("DisplayDate", (config.measured_parameters & DATE) != 0);
-    add_bool("DisplayTime", (config.measured_parameters & TIME) != 0);
-    add_bool("DisplayVbat", (config.measured_parameters & BATTERY_VOLTAGE) != 0);
-    add_bool("DisplayIbat", (config.measured_parameters & BATTERY_CURRENT) != 0);
-    add_bool("DisplayVext", (config.measured_parameters & EXTERNAL_VOLTAGE) != 0);
-    add_bool("DisplayIext", (config.measured_parameters & EXTERNAL_CURRENT) != 0);
-    add_bool("DisplayChargeState", (config.measured_parameters & CHARGE_STATE) != 0);
-    add_bool("DisplayDepth", (config.measured_parameters & DEPTH) != 0);
-    add_bool("DisplaySalinity", (config.measured_parameters & SALINITY) != 0);
-    add_bool("DisplayDensity", (config.measured_parameters & DENSITY) != 0);
-    add_bool("DisplaySoundVelocity", (config.measured_parameters & SOUND_VELOCITY) != 0);
+    add_bool("DisplayDate", (config.configurable_parameters & DATE) != 0);
+    add_bool("DisplayTime", (config.configurable_parameters & TIME) != 0);
+    add_bool("DisplayVbat", (config.configurable_parameters & BATTERY_VOLTAGE) != 0);
+    add_bool("DisplayIbat", (config.configurable_parameters & BATTERY_CURRENT) != 0);
+    add_bool("DisplayVext", (config.configurable_parameters & EXTERNAL_VOLTAGE) != 0);
+    add_bool("DisplayIext", (config.configurable_parameters & EXTERNAL_CURRENT) != 0);
+    add_bool("DisplayChargeState", (config.configurable_parameters & CHARGE_STATE) != 0);
+    add_bool("DisplayDepth", (config.configurable_parameters & DEPTH) != 0);
+    add_bool("DisplaySalinity",
+        (config.configurable_parameters & SALINITY) != 0);
+    add_bool("DisplayDensity",
+        (config.configurable_parameters & DENSITY) != 0);
+    add_bool("DisplaySoundVelocity",
+        (config.configurable_parameters & CALCULATED_SOUND_VELOCITY) != 0);
 
     add_bool("DeriveDepth", (config.derived_parameters & DEPTH_FROM_PRESSURE) != 0);
     add_bool("DeriveSalinity_C",
@@ -574,6 +595,40 @@ TEST(DriverTest, it_maps_calculated_parameter_strings)
     ASSERT_THROW(measuredParameterToString(static_cast<MeasuredParameters>(0x999999)),
         std::invalid_argument);
 }
+
+TEST(DriverTest, it_maps_parameters_to_configurable_measurements)
+{
+    ASSERT_EQ(DATE, *measuredParameterToConfigurableMeasurement(MEASURE_DATE));
+    ASSERT_EQ(TIME, *measuredParameterToConfigurableMeasurement(MEASURE_TIME));
+    ASSERT_EQ(BATTERY_VOLTAGE,
+        *measuredParameterToConfigurableMeasurement(MEASURE_BATTERY_VOLTAGE));
+    ASSERT_EQ(BATTERY_CURRENT,
+        *measuredParameterToConfigurableMeasurement(MEASURE_BATTERY_CURRENT));
+    ASSERT_EQ(EXTERNAL_VOLTAGE,
+        *measuredParameterToConfigurableMeasurement(MEASURE_EXTERNAL_VOLTAGE));
+    ASSERT_EQ(EXTERNAL_CURRENT,
+        *measuredParameterToConfigurableMeasurement(MEASURE_EXTERNAL_CURRENT));
+    ASSERT_EQ(CHARGE_STATE,
+        *measuredParameterToConfigurableMeasurement(MEASURE_CHARGE_STATE));
+    ASSERT_EQ(DEPTH, *measuredParameterToConfigurableMeasurement(MEASURE_DEPTH));
+    ASSERT_EQ(SALINITY,
+        *measuredParameterToConfigurableMeasurement(MEASURE_SALINITY));
+    ASSERT_EQ(DENSITY,
+        *measuredParameterToConfigurableMeasurement(MEASURE_DENSITY));
+    ASSERT_EQ(CALCULATED_SOUND_VELOCITY,
+        *measuredParameterToConfigurableMeasurement(MEASURE_CALC_SOUND_VELOCITY));
+
+    // Non-configurable parameters must return std::nullopt
+    ASSERT_FALSE(
+        measuredParameterToConfigurableMeasurement(MEASURE_CONDUCTIVITY).has_value());
+    ASSERT_FALSE(
+        measuredParameterToConfigurableMeasurement(MEASURE_TEMPERATURE_CT).has_value());
+    ASSERT_FALSE(
+        measuredParameterToConfigurableMeasurement(MEASURE_PRESSURE).has_value());
+    ASSERT_FALSE(
+        measuredParameterToConfigurableMeasurement(MEASURE_SOUND_VELOCITY).has_value());
+}
+
 TEST(DriverTest, it_parses_all_calculated_parameters)
 {
     std::string payload = "2026-09-16,11:26:01.10,1498.500,34.82,1025.35";
@@ -760,17 +815,17 @@ TEST(ConfigurationTest, it_parses_display_options_correctly)
     ASSERT_EQ(AVERAGE, config.burst_parameters.monitor);
 
     // Verify bitfields
-    ASSERT_TRUE((config.measured_parameters & DATE) != 0);
-    ASSERT_TRUE((config.measured_parameters & TIME) != 0);
-    ASSERT_FALSE((config.measured_parameters & BATTERY_VOLTAGE) != 0);
-    ASSERT_TRUE((config.measured_parameters & BATTERY_CURRENT) != 0);
-    ASSERT_FALSE((config.measured_parameters & EXTERNAL_VOLTAGE) != 0);
-    ASSERT_TRUE((config.measured_parameters & EXTERNAL_CURRENT) != 0);
-    ASSERT_FALSE((config.measured_parameters & CHARGE_STATE) != 0);
-    ASSERT_TRUE((config.measured_parameters & DEPTH) != 0);
-    ASSERT_FALSE((config.measured_parameters & SALINITY) != 0);
-    ASSERT_TRUE((config.measured_parameters & DENSITY) != 0);
-    ASSERT_TRUE((config.measured_parameters & SOUND_VELOCITY) != 0);
+    ASSERT_TRUE((config.configurable_parameters & DATE) != 0);
+    ASSERT_TRUE((config.configurable_parameters & TIME) != 0);
+    ASSERT_FALSE((config.configurable_parameters & BATTERY_VOLTAGE) != 0);
+    ASSERT_TRUE((config.configurable_parameters & BATTERY_CURRENT) != 0);
+    ASSERT_FALSE((config.configurable_parameters & EXTERNAL_VOLTAGE) != 0);
+    ASSERT_TRUE((config.configurable_parameters & EXTERNAL_CURRENT) != 0);
+    ASSERT_FALSE((config.configurable_parameters & CHARGE_STATE) != 0);
+    ASSERT_TRUE((config.configurable_parameters & DEPTH) != 0);
+    ASSERT_FALSE((config.configurable_parameters & SALINITY) != 0);
+    ASSERT_TRUE((config.configurable_parameters & DENSITY) != 0);
+    ASSERT_TRUE((config.configurable_parameters & CALCULATED_SOUND_VELOCITY) != 0);
 
     ASSERT_TRUE((config.derived_parameters & DEPTH_FROM_PRESSURE) != 0);
     ASSERT_FALSE((config.derived_parameters & SALINITY_FROM_CONDUCTIVITY) != 0);
@@ -944,13 +999,13 @@ TEST(ConfigurationTest, it_parses_real_world_aml_display_options)
     ASSERT_EQ(10, config.burst_parameters.samples_per_burst);
     ASSERT_EQ(SAMPLES, config.burst_parameters.monitor);
 
-    ASSERT_TRUE((config.measured_parameters & DATE) != 0);
-    ASSERT_TRUE((config.measured_parameters & TIME) != 0);
-    ASSERT_TRUE((config.measured_parameters & DEPTH) != 0);
-    ASSERT_TRUE((config.measured_parameters & SOUND_VELOCITY) != 0);
-    ASSERT_FALSE((config.measured_parameters & BATTERY_VOLTAGE) != 0);
-    ASSERT_FALSE((config.measured_parameters & SALINITY) != 0);
-    ASSERT_FALSE((config.measured_parameters & DENSITY) != 0);
+    ASSERT_TRUE((config.configurable_parameters & DATE) != 0);
+    ASSERT_TRUE((config.configurable_parameters & TIME) != 0);
+    ASSERT_TRUE((config.configurable_parameters & DEPTH) != 0);
+    ASSERT_TRUE((config.configurable_parameters & CALCULATED_SOUND_VELOCITY) != 0);
+    ASSERT_FALSE((config.configurable_parameters & BATTERY_VOLTAGE) != 0);
+    ASSERT_FALSE((config.configurable_parameters & SALINITY) != 0);
+    ASSERT_FALSE((config.configurable_parameters & DENSITY) != 0);
 
     ASSERT_TRUE((config.derived_parameters & DEPTH_FROM_PRESSURE) != 0);
     ASSERT_TRUE((config.derived_parameters & SOUND_VELOCITY_FROM_SALINITY) != 0);
