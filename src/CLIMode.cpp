@@ -30,11 +30,11 @@ namespace svp_aml_datalogger {
 
         int interval = static_cast<int>(round(1.0 / samples_per_s));
         if (interval > 3600) {
-            interval = round(interval / 3600);
+            interval = round(interval / 3600.0);
             builder << interval << " hours";
         }
         else if (interval > 60) {
-            interval = round(interval / 60);
+            interval = round(interval / 60.0);
             builder << interval << " minutes";
         }
         else {
