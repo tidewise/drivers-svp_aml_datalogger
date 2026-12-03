@@ -32,7 +32,7 @@ namespace svp_aml_datalogger {
         MEASURE_PRESSURE = 0x800,
         MEASURE_CONDUCTIVITY = 0x1000,
         MEASURE_TEMPERATURE_CT = 0x2000,
-        MEASURE_CALC_SOUND_VELOCITY = 0x10000,
+        MEASURE_CALC_SOUND_VELOCITY = 0x4000,
     };
 
     std::optional<ConfigurableMeasurements> measuredParameterToConfigurableMeasurement(

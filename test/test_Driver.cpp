@@ -1150,3 +1150,58 @@ TEST(CLIModeTest, it_generates_monitoring_parameters_commands)
     ASSERT_EQ("set monitor format amlx", cmds_amlx[0]);
     ASSERT_EQ("set monitor robust y", cmds_amlx[1]);
 }
+
+TEST(CLIModeTest, it_generates_derived_parameters_commands)
+{
+    // None enabled
+    auto cmds_none = derivedParametersCommands(0);
+    ASSERT_EQ(5, cmds_none.size());
+    ASSERT_EQ("set derive depth n", cmds_none[0]);
+    ASSERT_EQ("set derive salc n", cmds_none[1]);
+    ASSERT_EQ("set derive salsv n", cmds_none[2]);
+    ASSERT_EQ("set derive density n", cmds_none[3]);
+    ASSERT_EQ("set derive sv n", cmds_none[4]);
+
+    // SALINITY_FROM_CONDUCTIVITY enabled
+    auto cmds_salc = derivedParametersCommands(SALINITY_FROM_CONDUCTIVITY);
+    ASSERT_EQ(5, cmds_salc.size());
+    ASSERT_EQ("set derive depth n", cmds_salc[0]);
+    ASSERT_EQ("set derive salc y", cmds_salc[1]);
+    ASSERT_EQ("set derive salsv n", cmds_salc[2]);
+    ASSERT_EQ("set derive density n", cmds_salc[3]);
+    ASSERT_EQ("set derive sv n", cmds_salc[4]);
+
+    // Combined flags
+    auto cmds_combo =
+        derivedParametersCommands(DEPTH_FROM_PRESSURE | SALINITY_FROM_CONDUCTIVITY);
+    ASSERT_EQ(5, cmds_combo.size());
+    ASSERT_EQ("set derive depth y", cmds_combo[0]);
+    ASSERT_EQ("set derive salc y", cmds_combo[1]);
+    ASSERT_EQ("set derive salsv n", cmds_combo[2]);
+    ASSERT_EQ("set derive density n", cmds_combo[3]);
+    ASSERT_EQ("set derive sv n", cmds_combo[4]);
+}
+
+TEST(CLIModeTest, it_generates_configurable_measurement_commands)
+{
+    // None enabled
+    auto cmds_none = configurableMeasurementCommands(0);
+    ASSERT_EQ(11, cmds_none.size());
+    ASSERT_EQ("set scan nodate", cmds_none[0]);
+    ASSERT_EQ("set scan notime", cmds_none[1]);
+    ASSERT_EQ("set scan novbat", cmds_none[2]);
+    ASSERT_EQ("set scan noibat", cmds_none[3]);
+    ASSERT_EQ("set scan novext", cmds_none[4]);
+    ASSERT_EQ("set scan noiext", cmds_none[5]);
+    ASSERT_EQ("set scan nochargestate", cmds_none[6]);
+    ASSERT_EQ("set scan nodep", cmds_none[7]);
+    ASSERT_EQ("set scan nosal", cmds_none[8]);
+    ASSERT_EQ("set scan noden", cmds_none[9]);
+    ASSERT_EQ("set scan nosound", cmds_none[10]);
+
+    // DEPTH and CALCULATED_SOUND_VELOCITY enabled
+    auto cmds = configurableMeasurementCommands(DEPTH | CALCULATED_SOUND_VELOCITY);
+    ASSERT_EQ(11, cmds.size());
+    ASSERT_EQ("set scan dep", cmds[7]);
+    ASSERT_EQ("set scan sound", cmds[10]);
+}

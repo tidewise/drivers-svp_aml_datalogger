@@ -65,6 +65,15 @@ namespace svp_aml_datalogger {
         base::Pressure pressure_increment;
     };
 
+    /**
+     * @brief Measurement parameters that can be configured through the "scan" commands
+     * in the AML sensor.
+     *
+     * The way the AML interface works, the sensors that are installed in the device will
+     * always report the parameters that come with them (ie a SVP will report Sound
+     * Velocity, or a CTD will report Conductivity and Temperature). The parameters on
+     * this enum toggle whether additional measurements should be reported as well.
+     */
     enum ConfigurableMeasurements {
         DATE = 0x01,
         TIME = 0x02,
@@ -81,6 +90,8 @@ namespace svp_aml_datalogger {
 
     /**
      * @brief Bitfield for virtual parameters computed on-board by the sensor.
+     *
+     * Map 1-to-1 with derive commands.
      */
     enum DerivedParameters {
         /** Calculate water depth from hydrostatic pressure */
