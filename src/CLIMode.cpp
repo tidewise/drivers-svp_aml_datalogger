@@ -30,11 +30,11 @@ namespace svp_aml_datalogger {
 
         int interval = static_cast<int>(round(1.0 / samples_per_s));
         if (interval > 3600) {
-            interval = round(interval / 3600);
+            interval = round(interval / 3600.0);
             builder << interval << " hours";
         }
         else if (interval > 60) {
-            interval = round(interval / 60);
+            interval = round(interval / 60.0);
             builder << interval << " minutes";
         }
         else {
@@ -196,7 +196,7 @@ namespace svp_aml_datalogger {
         commands.push_back(
             togglableScanParameterCommands(monitored_parameters, DENSITY, "den"));
         commands.push_back(togglableScanParameterCommands(monitored_parameters,
-            SOUND_VELOCITY,
+            CALCULATED_SOUND_VELOCITY,
             "sound"));
         return commands;
     }

@@ -1,4 +1,5 @@
 #include <base/Pressure.hpp>
+#include <base/Temperature.hpp>
 #include <ctime>
 #include <iomanip>
 #include <sstream>
@@ -121,6 +122,19 @@ namespace svp_aml_datalogger {
                         break;
                     case MEASURE_SOUND_VELOCITY:
                         m.sound_velocity = parseDouble(fields[i]);
+                        break;
+                    case MEASURE_CONDUCTIVITY: {
+                        // Conductivity arrives in mS/cm, convert it to SI(S/m)
+                        auto conductivity = parseDouble(fields[i]) * 0.1;
+                        m.conductivity = conductivity;
+                        break;
+                    }
+                    case MEASURE_TEMPERATURE_CT:
+                        m.temperature =
+                            base::Temperature::fromCelsius(parseDouble(fields[i]));
+                        break;
+                    case MEASURE_CALC_SOUND_VELOCITY:
+                        m.calc_sound_velocity = parseDouble(fields[i]);
                         break;
                 }
             }

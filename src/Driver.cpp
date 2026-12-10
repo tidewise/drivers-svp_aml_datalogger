@@ -114,9 +114,12 @@ void Driver::validateMeasurementConfiguration(MeasurementMetadata const& meta)
         }
     }
 
-    if (metadata_mask != m_config.measured_parameters) {
-        throw std::runtime_error("Format enforcement failed: device output parameters do "
-                                 "not match configured parameters");
+    if (metadata_mask != m_config.configurable_parameters) {
+        std::ostringstream msg;
+        msg << "Format enforcement failed: device output parameters do "
+               "not match configured parameters, got "
+            << metadata_mask << ", and expected " << m_config.configurable_parameters;
+        throw std::runtime_error(msg.str());
     }
 }
 

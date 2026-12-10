@@ -3,6 +3,7 @@
 
 #include <base/Float.hpp>
 #include <base/Pressure.hpp>
+#include <base/Temperature.hpp>
 #include <base/Time.hpp>
 #include <optional>
 #include <string>
@@ -29,6 +30,9 @@ namespace svp_aml_datalogger {
         MEASURE_DENSITY = 0x200,
         MEASURE_SOUND_VELOCITY = 0x400,
         MEASURE_PRESSURE = 0x800,
+        MEASURE_CONDUCTIVITY = 0x1000,
+        MEASURE_TEMPERATURE_CT = 0x2000,
+        MEASURE_CALC_SOUND_VELOCITY = 0x4000,
     };
 
     std::optional<ConfigurableMeasurements> measuredParameterToConfigurableMeasurement(
@@ -54,12 +58,18 @@ namespace svp_aml_datalogger {
         base::Pressure pressure;
         /** Sound velocity (m/s) */
         double sound_velocity = base::unset<double>();
+        /** Calculated sound velocity (m/s) */
+        double calc_sound_velocity = base::unset<double>();
         /** Salinity (PSU) */
         double salinity = base::unset<double>();
         /** Density (kg/m3) */
         double density = base::unset<double>();
         /** Depth (m) */
         double depth = base::unset<double>();
+        /** Conductivity (S/m) */
+        double conductivity = base::unset<double>();
+        /** Temeperature (C) */
+        base::Temperature temperature;
     };
 
     /**
