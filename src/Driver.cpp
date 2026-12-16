@@ -20,6 +20,7 @@ Driver::Driver(Configuration const& configuration, bool verbose)
     : iodrivers_base::Driver(MAX_PACKET_SIZE)
     , m_config(configuration)
     , m_verbose(verbose)
+    , m_device_mode(UNKNOWN)
 {
     if (m_verbose) {
         LOG_CONFIGURE(DEBUG, stdout);
@@ -35,6 +36,11 @@ void Driver::configure(Configuration const& configuration)
 {
     m_config = configuration;
     try {
+        // Be sure that the system is in CLI mode before trying to configure.
+        if (m_device_mode != CLI) {
+            stopMeasuring();
+        }
+
         auto commands = m_config.configurationCommands();
         LOG_DEBUG_S << "Configuring device with " << commands.size() << " commands...";
         for (auto const& cmd : commands) {
