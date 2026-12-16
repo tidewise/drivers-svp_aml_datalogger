@@ -411,6 +411,31 @@ TEST_F(TestDriverStartMeasuring, it_configures_successfully_when_no_errors_are_r
     ASSERT_NO_THROW(driver->configure());
 }
 
+TEST_F(TestDriverStartMeasuring, it_stops_measuring_before_configuring)
+{
+    Configuration config;
+    config.configurable_parameters = DATE | TIME;
+    initDriver(config);
+
+    writeMockData("[MeasurementMetadata]\n"
+                  "Columns=Date,Time,Cond,TempCT,Pressure\n"
+                  "Units=yyyy-mm-dd,hh:mm:ss.ss,mS/cm,C,dBar\n"
+                  "[MeasurementData]\n>\n>");
+    auto metadata = driver->displaySensorsParsed();
+    ASSERT_NO_THROW(driver->startMeasuring(metadata));
+    ASSERT_EQ(readWrittenCommand(), "display sensors\rmonitor\r");
+
+    auto commands = config.configurationCommands();
+    std::string mock_responses;
+    for (size_t i = 0; i < commands.size(); ++i) {
+        mock_responses += "Command successful\n>\n";
+    }
+    mock_responses += mockDisplayOptions(config);
+    writeMockData(mock_responses);
+    ASSERT_NO_THROW(driver->configure());
+    ASSERT_EQ("\r\n\r\n\r\n", readWrittenCommand().substr(0, 6));
+}
+
 TEST_F(TestDriverStartMeasuring,
     it_throws_if_the_device_returns_an_error_during_configuration)
 {

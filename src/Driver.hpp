@@ -2,16 +2,18 @@
 #define DRIVERS_SVP_AML_DATALOGGER_DRIVER_HPP
 
 #include <iodrivers_base/Driver.hpp>
+#include <svp_aml_datalogger/CLIMode.hpp>
 #include <svp_aml_datalogger/Configuration.hpp>
 #include <svp_aml_datalogger/Exceptions.hpp>
 #include <svp_aml_datalogger/Measurements.hpp>
-#include <svp_aml_datalogger/CLIMode.hpp>
 
 namespace svp_aml_datalogger {
     /**
      * @brief Represents the active operational state of the physical device.
      */
     enum DeviceMode {
+        /** Unsure if the device is in CLI or MEASURING modes */
+        UNKNOWN,
         /** Command-Line Interface mode for configuration */
         CLI,
         /** Telemetry streaming mode for real-time measurements */
